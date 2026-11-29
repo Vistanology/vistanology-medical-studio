@@ -10,7 +10,7 @@ Além dos sites médicos completos, o Studio possui um modo de contato social pa
 
 O workspace também inclui o **Vistanology Agenda & Contratos**, um MVP comercial local com clientes, agenda de reuniões, propostas, modelos de contrato, agendamento público e aceite digital demonstrativo. Todos os dados são fictícios e permanecem no navegador; não há backend, autenticação, notificações, integração com calendário ou assinatura eletrônica certificada.
 
-A publicação gratuita no GitHub Pages está preparada, incluindo projeto Pages, domínio personalizado, prerender, recuperação de deep links e sitemap opcional. Nenhum repositório remoto, conta, domínio ou DNS foi alterado.
+O projeto está publicado em https://vistanology.github.io/vistanology-medical-studio/ pelo GitHub Pages, com o build estático no branch `gh-pages`. O código-fonte está em https://github.com/Vistanology/vistanology-medical-studio na branch `main`. Nenhum domínio personalizado ou DNS foi configurado.
 
 ## Produto implementado
 
@@ -103,37 +103,33 @@ A publicação gratuita no GitHub Pages está preparada, incluindo projeto Pages
 
 ## GitHub Pages e domínio próprio
 
-O workflow `.github/workflows/deploy-pages.yml` publica automaticamente a branch `main` usando GitHub Actions e instala o Chromium necessário ao prerender.
+A publicação atual usa o branch `gh-pages` como fonte do GitHub Pages. Essa opção dispensa o escopo `workflow` do token e mantém o site estático com HTTPS. O workflow de Actions foi preservado localmente em `.research/deploy-pages.yml`, mas não faz parte da branch publicada.
 
-### Configuração do repositório
+### Repositório publicado
 
-1. Enviar o projeto para um repositório GitHub.
-2. Em Settings → Pages, selecionar GitHub Actions como fonte.
-3. Sem domínio personalizado, o workflow detecta o nome do repositório e usa `VITE_BASE_PATH=/nome-do-repositorio/`.
-4. Com domínio personalizado, configurar a variável `CUSTOM_DOMAIN` com o hostname simples, por exemplo `studio.seudominio.com.br`. O workflow passa a usar `VITE_BASE_PATH=/` e gera `dist/CNAME`.
-5. Configurar `VITE_SITE_URL` com a URL pública completa para gerar o sitemap. Sem essa variável, o sitemap não é gerado.
-6. Executar o workflow manualmente ou enviar um push para `main`.
+- Código-fonte: https://github.com/Vistanology/vistanology-medical-studio
+- Site: https://vistanology.github.io/vistanology-medical-studio/
+- Branch principal: `main`.
+- Branch de publicação: `gh-pages`, com `.nojekyll` e o conteúdo de `dist/`.
+- Links profundos usam a página 404 personalizada e a recuperação client-side da rota original.
 
-### DNS do domínio
-
-- Para subdomínio, criar um registro CNAME apontando para o endereço GitHub Pages do repositório.
-- Para domínio raiz, usar os registros A indicados na configuração do GitHub Pages e adicionar também o CNAME do domínio personalizado no repositório.
-- Aguardar a verificação do domínio no GitHub e ativar HTTPS.
-- O domínio real ainda não foi fornecido ou registrado; o produto apenas está preparado para recebê-lo.
-
-### Build e prerender
+### Atualizar a publicação
 
 ```bash
-# Domínio próprio na raiz
-npm run build
-npm run prerender
-
-# Projeto GitHub Pages em subdiretório
-VITE_BASE_PATH=/nome-do-repositorio/ npm run build
-VITE_BASE_PATH=/nome-do-repositorio/ npm run prerender
+export PATH="/c/Users/illib/Documents/medicos/.tools/node-v24.22.1-win-x64:$PATH"
+MSYS_NO_PATHCONV=1 VITE_BASE_PATH=/vistanology-medical-studio/ npm run build
+MSYS_NO_PATHCONV=1 VITE_BASE_PATH=/vistanology-medical-studio/ npm run prerender
 ```
 
-No Git Bash do Windows, variáveis com caminho podem precisar de `MSYS_NO_PATHCONV=1` para não serem convertidas para caminhos absolutos.
+Copiar o conteúdo final de `dist/` para o branch `gh-pages`, commitar e enviar esse branch. No Git Bash do Windows, `MSYS_NO_PATHCONV=1` evita a conversão indevida de caminhos.
+
+### Domínio próprio
+
+- O domínio real ainda não foi fornecido ou registrado.
+- Quando existir, configurar o hostname em Settings → Pages e adicionar o arquivo `CNAME` ao branch `gh-pages`.
+- Para subdomínio, criar um CNAME apontando para o endereço GitHub Pages do repositório.
+- Para domínio raiz, usar os registros A indicados pelo GitHub Pages.
+- Aguardar a verificação e ativar HTTPS antes de divulgar o endereço.
 
 ## Validação realizada
 
@@ -155,17 +151,19 @@ No Git Bash do Windows, variáveis com caminho podem precisar de `MSYS_NO_PATHCO
 | Modo social | Criação, campos ocultos, WhatsApp, fallback de Instagram, persistência e exportação em desktop e mobile |
 | Upload local | Retrato convertido para WebP e refletido na prévia |
 | Exportações | HTML e JSON baixados; JSON importado novamente com sucesso |
-| `npm run build` | TypeScript e Vite aprovados na raiz e em `/repo/` |
-| `npm run prerender` | 3 páginas públicas e a 404 geradas em `dist/` nas duas bases |
+| `npm run build` | TypeScript e Vite aprovados na raiz, em `/repo/` e na base da URL publicada |
+| `npm run prerender` | 3 páginas públicas e a 404 geradas em `dist/` nas três bases |
 | Build de produção | 16 combinações de rota e dispositivo em `/repo/`, sem erros de runtime, respostas com falha ou overflow |
+| Site publicado | 20 combinações de rota e dispositivo na URL real, sem erros de runtime, assets ausentes ou overflow |
+| Links profundos | Fallback 404 do GitHub Pages recupera painel, agenda, clientes, contratos, modelos, agendamento, contrato e rotas legadas |
 | Inspeção social | Home, oito profissões, editor, site gerado e contato em desktop e mobile |
 | Sitemap | URL base válida aceita; credenciais, query e fragmento rejeitados |
 | `npm audit` | 0 vulnerabilidades |
 | Inspeção visual | Home, editor, site gerado, painel, agenda, clientes, contratos, modelos, agendamento e aceite em desktop e mobile |
 
-Capturas de revisão visual: `.research/visual/`; comparativos do acabamento em `.research/polish/`; validação adicional de produção em `.research/commercial/`.
+Capturas de revisão visual: `.research/visual/`; comparativos do acabamento em `.research/polish/`; validação adicional de produção e capturas do site publicado em `.research/commercial/`.
 
-Bundle de produção atual aproximado: 274,08 KB JavaScript / 87,72 KB gzip no entrypoint; editor 241,15 KB / 74,35 KB gzip; painel comercial 42,75 KB / 10,30 KB gzip; agendamento 10,91 KB / 3,67 KB gzip; aceite 5,34 KB / 1,98 KB gzip; CSS 139,32 KB / 27,67 KB gzip. Rotas possuem carregamento separado.
+Bundle de produção atual aproximado: 274,15 KB JavaScript / 87,74 KB gzip no entrypoint; editor 241,15 KB / 74,35 KB gzip; painel comercial 42,79 KB / 10,31 KB gzip; agendamento 10,94 KB / 3,68 KB gzip; aceite 5,34 KB / 1,98 KB gzip; CSS 139,52 KB / 27,68 KB gzip. Rotas possuem carregamento separado.
 
 ## Segurança, privacidade e acessibilidade
 
@@ -190,18 +188,17 @@ Bundle de produção atual aproximado: 274,08 KB JavaScript / 87,72 KB gzip no e
 - Limpar os dados do navegador remove os projetos locais; exportar o JSON e o HTML é necessário para manter cópias.
 - O HTML exportado é uma página estática e não possui formulário com envio automático.
 - Conteúdo clínico, jurídico e regulatório precisa de revisão antes da publicação de cada site real.
-- A URL pública ainda não foi fornecida; o sitemap não foi gerado.
+- A URL pública está definida, mas o sitemap opcional ainda não foi gerado.
 - Modelos 3D, briefing comercial e páginas da versão anterior não fazem mais parte do fluxo atual.
 
 ## Próximos passos externos
 
-1. Criar o repositório GitHub e configurar GitHub Pages via Actions.
-2. Definir a URL pública em `VITE_SITE_URL` e executar `npm run sitemap`.
-3. Registrar o domínio desejado, configurar `CUSTOM_DOMAIN` e apontar o DNS.
-4. Revisar textos, registros profissionais, consentos e requisitos do conselho competente para cada site publicado.
-5. Definir um processo de backup dos arquivos JSON e HTML exportados.
-6. Para vender o Agenda & Contratos, implementar backend, autenticação, permissões, notificações, calendário, trilha de auditoria e assinatura eletrônica certificada antes de aceitar dados reais.
-7. Commit e push somente quando solicitados; o workspace atual não é um repositório Git.
+1. Gerar o sitemap com `VITE_SITE_URL=https://vistanology.github.io/vistanology-medical-studio/` e incluí-lo na publicação, se desejado.
+2. Registrar o domínio desejado, configurar o `CNAME` e apontar o DNS.
+3. Revisar textos, registros profissionais, consentos e requisitos do conselho competente para cada site publicado.
+4. Definir um processo de backup dos arquivos JSON e HTML exportados.
+5. Para vender o Agenda & Contratos, implementar backend, autenticação, permissões, notificações, calendário, trilha de auditoria e assinatura eletrônica certificada antes de aceitar dados reais.
+6. Novos commits e pushes somente quando solicitados; a autorização atual se refere à publicação já realizada.
 
 ## Como retomar
 
