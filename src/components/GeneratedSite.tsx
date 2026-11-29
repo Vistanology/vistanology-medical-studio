@@ -1,0 +1,200 @@
+import { MessageCircle, Phone } from 'lucide-react';
+import { InstagramIcon } from './InstagramIcon';
+import type { CSSProperties } from 'react';
+import type { SiteProject } from '../data/studio';
+import { normalizeWhatsapp } from '../lib/contact';
+import { readableForeground } from '../lib/color';
+import { generatedSiteStyles } from '../lib/generatedSiteStyles';
+
+function digits(value: string) {
+  return value.replace(/\D/g, '');
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return `${parts[0]?.[0] ?? ''}${parts.length > 1 ? parts.at(-1)?.[0] ?? '' : ''}`.toUpperCase();
+}
+
+export function GeneratedSite({ project, embedded = false }: { project: SiteProject; embedded?: boolean }) {
+  const { profile, content, contact, sections, theme } = project;
+  const social = project.contactMode === 'social';
+  const brand = profile.clinicName || profile.doctorName;
+  const whatsapp = normalizeWhatsapp(contact.whatsapp);
+  const phone = social ? '' : digits(contact.phone);
+  const whatsappUrl = whatsapp ? `https://wa.me/${whatsapp}${contact.whatsappMessage ? `?text=${encodeURIComponent(contact.whatsappMessage)}` : ''}` : '';
+  const phoneUrl = phone ? `tel:${phone}` : '';
+  const instagram = contact.instagram.trim().replace(/^@/, '');
+  const instagramUrl = instagram ? `https://www.instagram.com/${encodeURIComponent(instagram)}/` : '';
+  const contactUrl = whatsappUrl || (social ? instagramUrl : phoneUrl || instagramUrl);
+  const primaryUrl = contactUrl || (sections.contact ? '#contato' : '#inicio');
+  const floatingUrl = contactUrl;
+  const hasContactDetails = Boolean(whatsappUrl || phoneUrl || instagramUrl || contact.city || (!social && (contact.email || contact.address)));
+  const floatingKind = whatsappUrl ? 'whatsapp' : instagramUrl ? 'instagram' : 'phone';
+  const MainContainer = embedded ? 'div' : 'main';
+  const style = {
+    '--site-accent': theme.accent,
+    '--site-deep': theme.deep,
+    '--site-soft': theme.soft,
+    '--site-on-deep': readableForeground(theme.deep),
+    '--site-on-accent': readableForeground(theme.accent),
+  } as CSSProperties;
+  const navigation = [
+    sections.services ? { href: '#servicos', label: 'Serviços' } : null,
+    sections.about ? { href: '#sobre', label: 'Sobre' } : null,
+    sections.faq ? { href: '#duvidas', label: 'Dúvidas' } : null,
+    sections.contact ? { href: '#contato', label: 'Contato' } : null,
+  ].filter(Boolean) as { href: string; label: string }[];
+
+  return (
+    <div className={`generated-site generated-site--${project.templateId}`} style={style}>
+      <style>{generatedSiteStyles}</style>
+      <header className="gs-nav">
+        <div className="gs-shell gs-nav__inner">
+          <a className="gs-brand" href="#inicio" title={`${brand} — início`}>
+            <span className="gs-brand__mark" aria-hidden="true">{initials(profile.doctorName || brand)}</span>
+            <span><strong>{brand}</strong><small>{profile.specialty}</small></span>
+          </a>
+          <nav className="gs-nav__links" aria-label="Navegação do site">
+            {navigation.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+          </nav>
+          {sections.contact && <a className="gs-nav__cta" href={primaryUrl}>{content.primaryCta}</a>}
+        </div>
+      </header>
+
+      <MainContainer id="inicio">
+        <section className="gs-hero" aria-labelledby="site-hero-title">
+          <div className="gs-shell gs-hero__grid">
+            <div className="gs-hero__copy">
+              <p className="gs-kicker">{profile.specialty} · {profile.role}</p>
+              <h1 id="site-hero-title">{content.heroTitle}</h1>
+              <p className="gs-hero__description">{content.heroDescription}</p>
+              <div className="gs-hero__actions">
+                <a className="gs-button" href={primaryUrl}>{content.primaryCta} <span aria-hidden="true">↗</span></a>
+                {sections.services && <a className="gs-button gs-button--ghost" href="#servicos">Conhecer serviços</a>}
+              </div>
+              <p className="gs-hero__note">{content.tagline}</p>
+            </div>
+            <div className="gs-hero__visual">
+              <div className="gs-hero__photo-wrap">
+                <img className="gs-hero__photo" src={profile.photo} alt={profile.photoAlt} />
+                <div className="gs-hero__badge">
+                  <div><small>{profile.doctorName}</small><strong>{content.tagline}</strong></div>
+                  <span aria-hidden="true">+</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {sections.highlights && content.highlights.length > 0 && (
+          <div className="gs-strip" aria-label="Diferenciais do atendimento">
+            <div className="gs-shell gs-strip__inner">
+              {content.highlights.map((highlight) => (
+                <span className="gs-strip__item" key={highlight.id}>
+                  <strong>{highlight.title}</strong>
+                  <small>{highlight.description}</small>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {sections.services && (
+          <section className="gs-section" id="servicos" aria-labelledby="services-title">
+            <div className="gs-shell">
+              <div className="gs-section__heading">
+                <p className="gs-kicker">Áreas de atendimento</p>
+                <h2 id="services-title">Como posso ajudar você.</h2>
+                <p>Conheça os principais serviços e encontre o cuidado que faz sentido para o seu momento.</p>
+              </div>
+              <div className="gs-services">
+                {content.services.map((service, index) => (
+                  <article className="gs-service" key={service.id}>
+                    <span className="gs-service__number">{String(index + 1).padStart(2, '0')}</span>
+                    <h3>{service.title}</h3>
+                    <p>{service.description}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {sections.about && (
+          <section className="gs-section gs-section--soft" id="sobre" aria-labelledby="about-title">
+            <div className="gs-shell gs-about__grid">
+              <img className="gs-about__photo" src={profile.photo} alt={profile.photoAlt} loading="lazy" />
+              <div>
+                <p className="gs-kicker">{profile.doctorName}</p>
+                <h2 id="about-title">{content.aboutTitle}</h2>
+                <p>{content.aboutText}</p>
+                <div className="gs-signature">
+                  <span className="gs-signature__mark">{initials(profile.doctorName)}</span>
+                  <span><strong>{profile.doctorName}</strong><small>{profile.role} · {profile.specialty}</small></span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {sections.faq && (
+          <section className="gs-section" id="duvidas" aria-labelledby="faq-title">
+            <div className="gs-shell gs-faq">
+              <div><p className="gs-kicker">Perguntas frequentes</p><h2 id="faq-title">Respostas antes do primeiro contato.</h2></div>
+              <div>
+                {content.faqs.map((faq) => (
+                  <details className="gs-faq__item" key={faq.id}>
+                    <summary>{faq.question}</summary>
+                    <p>{faq.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {sections.contact && (
+          <section className="gs-contact" id="contato" aria-labelledby="contact-title">
+            <div className="gs-shell gs-contact__grid">
+              <div>
+                <p className="gs-kicker">Vamos conversar</p>
+                <h2 id="contact-title">O próximo passo pode começar aqui.</h2>
+                <p>{social ? `Chame ${brand} no WhatsApp ou Instagram para entender o atendimento e esclarecer suas dúvidas.` : `Fale com ${brand} para entender o atendimento e esclarecer suas dúvidas.`}</p>
+                {contactUrl && <a className="gs-button" href={contactUrl} target={contactUrl === phoneUrl ? undefined : '_blank'} rel={contactUrl === phoneUrl ? undefined : 'noreferrer'}>{whatsappUrl ? 'Conversar no WhatsApp' : instagramUrl ? 'Conversar no Instagram' : 'Ligar agora'} <span aria-hidden="true">↗</span></a>}
+              </div>
+              <div className="gs-contact__card">
+                {phoneUrl && <div className="gs-contact__row"><small>Telefone</small><a href={phoneUrl}>{contact.phone}</a></div>}
+                {whatsappUrl && <div className="gs-contact__row"><small>WhatsApp</small><a href={whatsappUrl} target="_blank" rel="noreferrer">{contact.whatsapp}</a></div>}
+                {!social && contact.email && <div className="gs-contact__row"><small>E-mail</small><a href={`mailto:${contact.email}`}>{contact.email}</a></div>}
+                {!social && contact.address && <div className="gs-contact__row"><small>Localização</small><strong>{[contact.address, contact.city].filter(Boolean).join(' · ')}</strong></div>}
+                {instagramUrl && <div className="gs-contact__row"><small>Instagram</small><a href={instagramUrl} target="_blank" rel="noreferrer">@{instagram}</a></div>}
+                {social && contact.city && <div className="gs-contact__row"><small>Atendimento</small><strong>{contact.city}</strong></div>}
+                {!hasContactDetails && <div className="gs-contact__row"><small>Contato</small><strong>Informações de contato em edição</strong></div>}
+              </div>
+            </div>
+          </section>
+        )}
+      </MainContainer>
+
+      <footer className="gs-footer">
+        <div className="gs-shell gs-footer__inner">
+          <strong>{brand}</strong>
+          <span>© {new Date().getFullYear()} · {profile.specialty}</span>
+        </div>
+      </footer>
+
+      {sections.floatingContact && floatingUrl && (
+        <a
+          className={`gs-floating-contact gs-floating-contact--${floatingKind}`}
+          href={floatingUrl}
+          target={floatingKind === 'phone' ? undefined : '_blank'}
+          rel={floatingKind === 'phone' ? undefined : 'noreferrer'}
+          aria-label={floatingKind === 'whatsapp' ? 'Falar no WhatsApp' : floatingKind === 'instagram' ? 'Falar no Instagram' : 'Ligar agora'}
+        >
+          {floatingKind === 'whatsapp' ? <MessageCircle size={20} aria-hidden="true" /> : floatingKind === 'instagram' ? <InstagramIcon width={20} height={20} /> : <Phone size={20} aria-hidden="true" />}
+          <span>{floatingKind === 'whatsapp' ? 'WhatsApp' : floatingKind === 'instagram' ? 'Instagram' : 'Ligar'}</span>
+        </a>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,180 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const preview = (page: import('@playwright/test').Page) => page.frameLocator('iframe[title="Prévia ao vivo do site médico"]');
+
+test('mobile navigation opens, navigates and closes accessibly', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Mobile-specific interaction');
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Abrir menu' });
+  await trigger.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('dialog').getByRole('link', { name: 'Modelos' }).click();
+  await expect(page).toHaveURL(/#modelos$/);
+  await expect(page.getByRole('heading', { name: 'Quatro bases. Infinitas possibilidades.' })).toBeVisible();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+});
+
+test('edits content with a live preview and persists it after reload', async ({ page }) => {
+  await page.goto('/editor/novo?template=editorial&especialidade=ginecologia');
+  await expect(page.getByLabel('Nome do profissional')).toHaveValue('Dra. Lívia Prado');
+  await page.getByLabel('Nome do profissional').fill('Dra. Ana Ribeiro');
+  await page.getByLabel('Título principal').fill('Cuidado completo para cada fase da sua vida.');
+  await page.getByLabel('WhatsApp', { exact: true }).fill('+55 (11) 99999-1234');
+  await expect(preview(page).getByRole('heading', { level: 1 })).toContainText('Cuidado completo para cada fase da sua vida.');
+  await expect(preview(page).locator('.gs-contact')).toContainText('+55 (11) 99999-1234');
+  await expect(preview(page).locator('.gs-contact a[href^="https://wa.me/5511999991234"]').first()).toBeVisible();
+  await expect(page.getByText('Salvo no navegador')).toHaveText('Salvo no navegador');
+
+  await page.reload();
+  await expect(page.getByLabel('Nome do profissional')).toHaveValue('Dra. Ana Ribeiro');
+  await expect(page.getByLabel('Título principal')).toHaveValue('Cuidado completo para cada fase da sua vida.');
+});
+
+test('applies specialty suggestions while preserving the professional name', async ({ page }) => {
+  await page.goto('/editor/novo?template=editorial&especialidade=dermatologia');
+  await page.getByLabel('Nome do profissional').fill('Dra. Ana Ribeiro');
+  await page.getByLabel('Especialidade').fill('Neurologia');
+  await page.getByRole('button', { name: /Aplicar sugestões de Neurologia/ }).click();
+  await expect(preview(page).getByRole('heading', { level: 1 })).toContainText('Entender o cérebro é começar pelo olhar.');
+  await expect(preview(page).locator('.gs-hero__badge')).toContainText('Dra. Ana Ribeiro');
+  await expect(preview(page).locator('.gs-service').first()).toContainText('Consulta neurológica');
+});
+
+test('changes templates, toggles sections and previews responsive widths', async ({ page }) => {
+  await page.goto('/editor/novo?template=editorial&especialidade=cardiologia');
+  await page.getByRole('tab', { name: 'Aparência' }).click();
+  await page.getByRole('button', { name: /^Clínica\b/ }).click();
+  await expect(preview(page).locator('.generated-site')).toHaveClass(/generated-site--clinical/);
+
+  await page.getByRole('tab', { name: 'Seções' }).click();
+  await page.getByText('Serviços', { exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /Serviços/ })).not.toBeChecked();
+  await expect(preview(page).locator('#servicos')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Prévia mobile' }).click();
+  await expect(page.locator('.editor-preview__frame')).toHaveClass(/editor-preview__frame--mobile/);
+  await expect.poll(() => page.locator('.editor-preview__frame').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(390);
+});
+
+test('optimizes an uploaded portrait locally', async ({ page }) => {
+  await page.goto('/editor/novo?template=editorial&especialidade=cardiologia');
+  await page.locator('input[type="file"][accept="image/*"]').setInputFiles(resolve('public/images/photos/cardiologist.jpg'));
+  await expect(page.locator('.editor-photo img')).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await expect(preview(page).locator('.gs-hero__photo')).toHaveAttribute('src', /^data:image\/webp;base64,/);
+});
+
+test('exports standalone HTML and editable JSON, then imports the project', async ({ page }) => {
+  await page.goto('/editor/novo?template=minimal&especialidade=nutricao');
+  await page.getByLabel('Nome do profissional').fill('Dra. Paula Mendes');
+  await page.locator('.export-menu summary').click();
+
+  const htmlDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Site em HTML/ }).click();
+  const htmlDownload = await htmlDownloadPromise;
+  expect(htmlDownload.suggestedFilename()).toMatch(/\.html$/);
+  const htmlPath = await htmlDownload.path();
+  const html = await readFile(htmlPath!, 'utf8');
+  expect(html).toContain('data:image/');
+  expect(html).not.toContain('/images/photos/');
+  expect(html).toContain('Uma relação mais leve com a alimentação.');
+
+  const jsonDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Projeto editável/ }).click();
+  const jsonDownload = await jsonDownloadPromise;
+  expect(jsonDownload.suggestedFilename()).toMatch(/\.json$/);
+  const jsonPath = await jsonDownload.path();
+  expect(JSON.parse(await readFile(jsonPath!, 'utf8')).templateId).toBe('minimal');
+
+  await page.goto('/');
+  await page.locator('input[type="file"][accept*="json"]').setInputFiles(jsonPath!);
+  await expect(page).toHaveURL(/\/editor\/[^/]+$/);
+  await expect(page.getByLabel('Nome do projeto')).toHaveValue('Novo site — Nutrição (importado)');
+  await expect(page.getByLabel('Nome do profissional')).toHaveValue('Dra. Paula Mendes');
+});
+
+test('configures SEO metadata and downloads a social card', async ({ page }) => {
+  await page.goto('/editor/novo?template=clinical&especialidade=oftalmologia');
+  await page.getByRole('tab', { name: 'SEO' }).click();
+  await page.getByLabel('Título para busca').fill('Dra. Marina Lima — Oftalmologia em São Paulo');
+  await page.getByLabel('Descrição para busca').fill('Atendimento oftalmológico com avaliação completa, informação clara e acompanhamento preventivo para cada fase da vida.');
+  await page.getByLabel('URL pública do site').fill('https://www.irisoftalmologia.com.br/');
+
+  expect(await preview(page).locator('head title').textContent()).toBe('Dra. Marina Lima — Oftalmologia em São Paulo');
+  await expect(preview(page).locator('meta[name="description"]')).toHaveAttribute('content', 'Atendimento oftalmológico com avaliação completa, informação clara e acompanhamento preventivo para cada fase da vida.');
+  await expect(preview(page).locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://www.irisoftalmologia.com.br/');
+  expect(await preview(page).locator('script[type="application/ld+json"]').textContent()).toContain('MedicalBusiness');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar cartão social' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/-compartilhamento\.png$/);
+  const image = await readFile((await download.path())!);
+  expect(image.subarray(1, 4).toString()).toBe('PNG');
+});
+
+test('creates, persists and exports a WhatsApp and Instagram site', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: /Personal trainer/ }).click();
+  await expect(page).toHaveURL(/profissao=personal-trainer/);
+  await expect(page.getByLabel('Profissão ou especialidade')).toHaveValue('Personal trainer');
+  await expect(page.getByLabel('Modo de contato')).toHaveValue('social');
+  await expect(page.getByLabel('Telefone', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('E-mail', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Endereço', { exact: true })).toHaveCount(0);
+
+  await page.getByLabel('Nome do profissional').fill('Ana Ribeiro');
+  await page.getByLabel('Nome da clínica ou marca').fill('');
+  await page.getByLabel('Modo de contato').selectOption('complete');
+  await page.getByLabel('Telefone', { exact: true }).fill('+55 (11) 3333-1234');
+  await page.getByLabel('E-mail', { exact: true }).fill('contato@exemplo.com');
+  await page.getByLabel('Endereço', { exact: true }).fill('Rua Exemplo, 10');
+  await page.getByLabel('Modo de contato').selectOption('social');
+  await page.getByLabel('WhatsApp', { exact: true }).fill('(11) 99999-1234');
+  await page.getByLabel('Instagram', { exact: true }).fill('@ana.exemplo');
+
+  await expect(preview(page).locator('.gs-contact a[href^="https://wa.me/5511999991234"]').first()).toBeVisible();
+  await expect(preview(page).locator('.gs-contact')).not.toContainText('Rua Exemplo');
+  await expect(preview(page).locator('.gs-contact')).not.toContainText('contato@exemplo.com');
+  await expect(preview(page).locator('.gs-contact')).not.toContainText('+55 (11) 3333-1234');
+  await expect(preview(page).locator('.gs-brand')).toContainText('Ana Ribeiro');
+  await expect(page.getByText('Salvo no navegador')).toHaveText('Salvo no navegador');
+
+  await page.getByLabel('WhatsApp', { exact: true }).fill('');
+  await expect(preview(page).locator('.gs-floating-contact')).toHaveClass(/gs-floating-contact--instagram/);
+  await expect(preview(page).locator('.gs-hero__actions a').first()).toHaveAttribute('href', 'https://www.instagram.com/ana.exemplo/');
+
+  await page.reload();
+  await expect(page.getByLabel('Nome do profissional')).toHaveValue('Ana Ribeiro');
+  await expect(page.getByLabel('Instagram', { exact: true })).toHaveValue('@ana.exemplo');
+  await expect(page.getByLabel('Modo de contato')).toHaveValue('social');
+
+  await page.locator('.export-menu summary').click();
+  const htmlDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Site em HTML/ }).click();
+  const htmlDownload = await htmlDownloadPromise;
+  const html = await readFile((await htmlDownload.path())!, 'utf8');
+  expect(html).toContain('"@type":"ProfessionalService"');
+  expect(html).toContain('https://www.instagram.com/ana.exemplo/');
+  expect(html).not.toContain('Rua Exemplo');
+  expect(html).not.toContain('contato@exemplo.com');
+
+  const jsonDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Projeto editável/ }).click();
+  const jsonDownload = await jsonDownloadPromise;
+  const exportedProject = JSON.parse(await readFile((await jsonDownload.path())!, 'utf8'));
+  expect(exportedProject.version).toBe(3);
+  expect(exportedProject.contactMode).toBe('social');
+});
+
+test('reports an invalid imported project without losing the library', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[type="file"][accept*="json"]').setInputFiles({
+    name: 'projeto-invalido.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":1}'),
+  });
+  await expect(page.getByRole('alert')).toContainText('não é um projeto válido');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Seu próximo site de saúde');
+});
